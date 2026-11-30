@@ -7,7 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Android emulator alias for the computer running the backend.
-const defaultServerUrl = 'http://10.0.2.2:3000';
+const defaultServerUrl = 'http://10.0.2.2:3001';
 
 class ApiException implements Exception {
   final String message;
@@ -73,7 +73,9 @@ class StationApi {
   String? staffName;
   String? staffRole;
 
-  StationApi({this.baseUrl = defaultServerUrl});
+  final http.Client _client;
+
+  StationApi({this.baseUrl = defaultServerUrl, http.Client? client}) : _client = client ?? http.Client();
 
   bool get signedIn => _token != null;
 
@@ -99,9 +101,9 @@ class StationApi {
 
   Uri _uri(String path) => Uri.parse('$baseUrl/api$path');
 
-  Future<http.Response> _send(Future<http.Response> Function() call) async {
+  Future<http.Response> _send(Future<http.Response> Function() call, {Duration timeout = _timeout}) async {
     try {
-      return await call().timeout(_timeout);
+      return await call().timeout(timeout);
     } on SocketException {
       throw ApiException('Cannot reach the server ($baseUrl)', network: true);
     } on TimeoutException {
@@ -125,7 +127,7 @@ class StationApi {
   Map<String, String> get _auth => {'Authorization': 'Bearer $_token'};
 
   Future<void> login(String email, String password) async {
-    final r = await _send(() => http.post(_uri('/auth/staff/login'),
+    final r = await _send(() => _client.post(_uri('/auth/staff/login'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'email': email.trim(), 'password': password})));
     if (r.statusCode != 200) throw _error(r);
@@ -147,7 +149,7 @@ class StationApi {
   }
 
   Future<void> refreshPublicKey() async {
-    final r = await _send(() => http.get(_uri('/ticket-public-key')));
+    final r = await _send(() => _client.get(_uri('/ticket-public-key')));
     if (r.statusCode != 200 || !r.body.contains('BEGIN PUBLIC KEY')) throw _error(r);
     final p = await SharedPreferences.getInstance();
     await p.setString(_keyKey, r.body);
@@ -155,7 +157,7 @@ class StationApi {
 
   /// Server-side check: signature, dates and revocation. Needs internet.
   Future<ScanResult> scan(String token) async {
-    final r = await _send(() => http.post(_uri('/staff/tickets/scan'),
+    final r = await _send(() => _client.post(_uri('/staff/tickets/scan'),
         headers: {'Content-Type': 'application/json', ..._auth},
         body: jsonEncode({'token': token})));
     if (r.statusCode != 200) throw _error(r);
@@ -165,10 +167,40 @@ class StationApi {
   /// Passenger photo (needs the staff token, so it cannot be a plain URL).
   Future<Uint8List?> photo(String path) async {
     try {
-      final r = await _send(() => http.get(Uri.parse('$baseUrl$path'), headers: _auth));
+      final r = await _send(() => _client.get(Uri.parse('$baseUrl$path'), headers: _auth));
       return r.statusCode == 200 ? r.bodyBytes : null;
     } on ApiException {
       return null;
     }
+  }
+
+  // ---------- passwords ----------
+
+  /// Asks the server to e-mail a 6-digit code to this staff address. The answer is the same whether or
+  /// not the account exists. Returns the code only when the server runs in demo mode.
+  Future<String?> forgotPassword(String email) async {
+    final r = await _send(
+      () => _client.post(_uri('/auth/staff/password/forgot'),
+          headers: {'Content-Type': 'application/json'}, body: jsonEncode({'email': email.trim()})),
+      timeout: const Duration(seconds: 45), // sending the e-mail can take a while
+    );
+    if (r.statusCode != 200) throw _error(r);
+    final j = jsonDecode(r.body);
+    return j is Map && j['devCode'] is String ? j['devCode'] as String : null;
+  }
+
+  Future<void> resetPassword(String email, String code, String newPassword) async {
+    final r = await _send(() => _client.post(_uri('/auth/staff/password/reset'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'email': email.trim(), 'code': code.trim(), 'newPassword': newPassword})));
+    if (r.statusCode != 200) throw _error(r);
+  }
+
+  /// Signed in: change the password (needs the current one).
+  Future<void> changePassword(String currentPassword, String newPassword) async {
+    final r = await _send(() => _client.patch(_uri('/staff/me'),
+        headers: {'Content-Type': 'application/json', ..._auth},
+        body: jsonEncode({'currentPassword': currentPassword, 'newPassword': newPassword})));
+    if (r.statusCode != 200) throw _error(r);
   }
 }

@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../api.dart';
 import '../theme.dart';
+import 'password_screens.dart';
 import 'scan_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -45,6 +46,19 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) setState(() => _error = e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _forgot() async {
+    final done = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => ForgotPasswordScreen(api: widget.api, initialEmail: _email.text.trim())),
+    );
+    if (done == true && mounted) {
+      _password.clear();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Password changed. Sign in with your new password.')),
+      );
     }
   }
 
@@ -111,7 +125,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   decoration: fieldDec('Password', Icons.lock_outline_rounded),
                   onSubmitted: (_) => _busy ? null : _login(),
                 ),
-                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(onPressed: _busy ? null : _forgot, child: const Text('Forgot password?')),
+                ),
                 ExpansionTile(
                   title: const Text('Server address'),
                   tilePadding: EdgeInsets.zero,
@@ -123,7 +140,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       keyboardType: TextInputType.url,
                       autocorrect: false,
                       decoration: fieldDec('Server', Icons.dns_outlined,
-                          helper: 'Emulator: http://10.0.2.2:3000. Real phone: http://<computer IP>:3000'),
+                          helper: 'Emulator: http://10.0.2.2:3001. Real phone: http://<computer IP>:3001'),
                     ),
                   ],
                 ),

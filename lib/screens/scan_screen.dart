@@ -7,6 +7,7 @@ import '../api.dart';
 import '../offline_check.dart';
 import '../theme.dart';
 import 'login_screen.dart';
+import 'password_screens.dart';
 
 class ScanScreen extends StatefulWidget {
   final StationApi api;
@@ -79,6 +80,19 @@ class _ScanScreenState extends State<ScanScreen> {
         MaterialPageRoute(builder: (_) => LoginScreen(api: widget.api)));
   }
 
+  Future<void> _changePassword() async {
+    final r = await Navigator.push<Object>(
+      context,
+      MaterialPageRoute(builder: (_) => ChangePasswordScreen(api: widget.api)),
+    );
+    if (!mounted) return;
+    if (r == 'expired') {
+      _signOut();
+    } else if (r == true) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your password was changed.')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -102,6 +116,11 @@ class _ScanScreenState extends State<ScanScreen> {
                 messenger.showSnackBar(SnackBar(content: Text(e.message)));
               }
             },
+          ),
+          IconButton(
+            tooltip: 'Change password',
+            icon: const Icon(Icons.lock_reset_rounded),
+            onPressed: _changePassword,
           ),
           IconButton(
             tooltip: 'Sign out',
