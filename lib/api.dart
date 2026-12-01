@@ -19,17 +19,23 @@ class ApiException implements Exception {
 }
 
 /// Today's journey for a ticket. [next] is the only step an inspector may record now:
-/// 'start' (nothing recorded yet), 'end' (start recorded), or null once the day is complete.
+/// 'start' (no journey open), 'end' (a start is recorded), or null once all journeys of the day are used.
 class JourneyState {
   final String? next;
   final String? startedAt;
   final String? endedAt;
-  const JourneyState({this.next, this.startedAt, this.endedAt});
+  final int trip; // the journey of today being recorded (1..maxTrips)
+  final int maxTrips;
+  final int tripsDone; // journeys completed today (start and end both recorded)
+  const JourneyState({this.next, this.startedAt, this.endedAt, this.trip = 0, this.maxTrips = 5, this.tripsDone = 0});
 
   factory JourneyState.fromJson(Map<String, dynamic> j) => JourneyState(
         next: j['next'] as String?,
         startedAt: j['startedAt'] as String?,
         endedAt: j['endedAt'] as String?,
+        trip: (j['trip'] as num?)?.toInt() ?? 0,
+        maxTrips: (j['maxTrips'] as num?)?.toInt() ?? 5,
+        tripsDone: (j['tripsDone'] as num?)?.toInt() ?? 0,
       );
 }
 

@@ -189,9 +189,13 @@ class _ResultScreenState extends State<ResultScreen> {
 
   String _hint() {
     final j = _journey!;
-    if (j.next == 'start') return 'Is this the passenger’s start station?';
-    if (j.next == 'end') return 'Journey started today. Record the end at the last station.';
-    return 'Today’s journey is complete.';
+    if (j.next == 'start') {
+      return j.tripsDone == 0
+          ? 'Is this the passenger’s start station?'
+          : 'Journey ${j.tripsDone} done. Start the next one here?';
+    }
+    if (j.next == 'end') return 'Journey ${j.trip} started. Record the end at the last station.';
+    return 'All ${j.maxTrips} journeys of today are recorded.';
   }
 
   Widget _journeyButtons(Color color) {

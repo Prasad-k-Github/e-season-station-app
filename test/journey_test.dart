@@ -67,11 +67,11 @@ void main() {
     expect(_enabled(tester, 'End station'), isTrue);
   });
 
-  testWidgets('once the journey is complete neither can be pressed', (tester) async {
+  testWidgets('once all 5 journeys are used neither can be pressed', (tester) async {
     await _pump(tester, await _api((r) async => _json(404, {})), _valid(next: null));
     expect(_enabled(tester, 'Start station'), isFalse);
     expect(_enabled(tester, 'End station'), isFalse);
-    expect(find.text('Today’s journey is complete.'), findsOneWidget);
+    expect(find.text('All 5 journeys of today are recorded.'), findsOneWidget);
   });
 
   testWidgets('pressing Start records it, then only End is left', (tester) async {
@@ -90,12 +90,23 @@ void main() {
     expect(_enabled(tester, 'End station'), isTrue);
   });
 
-  testWidgets('pressing End finishes the day', (tester) async {
-    final api = await _api((r) async => _json(200, {'ticketId': 'ticket-1', 'journey': {'next': null}}));
+  testWidgets('pressing End lets the next journey (return trip) start', (tester) async {
+    final api = await _api((r) async => _json(200, {'ticketId': 'ticket-1', 'journey': {'next': 'start', 'trip': 1, 'tripsDone': 1, 'maxTrips': 5}}));
     await _pump(tester, api, _valid(next: 'end'));
     await tester.tap(find.text('End station'));
     await tester.pumpAndSettle();
     expect(find.text('End recorded.'), findsOneWidget);
+    expect(_enabled(tester, 'End station'), isFalse);
+    expect(_enabled(tester, 'Start station'), isTrue);
+    expect(find.text('Journey 1 done. Start the next one here?'), findsOneWidget);
+  });
+
+  testWidgets('the fifth End closes the day', (tester) async {
+    final api = await _api((r) async => _json(200, {'ticketId': 'ticket-1', 'journey': {'next': null, 'trip': 5, 'tripsDone': 5, 'maxTrips': 5}}));
+    await _pump(tester, api, _valid(next: 'end'));
+    await tester.tap(find.text('End station'));
+    await tester.pumpAndSettle();
+    expect(_enabled(tester, 'Start station'), isFalse);
     expect(_enabled(tester, 'End station'), isFalse);
   });
 
@@ -121,11 +132,13 @@ void main() {
   test('ScanResult reads the ticket id and the journey from the server answer', () {
     final r = ScanResult.fromJson({
       'result': 'valid', 'message': 'Valid ticket', 'ticketId': 't9',
-      'journey': {'next': 'end', 'startedAt': '2026-12-01 03:00:00', 'endedAt': null},
+      'journey': {'next': 'end', 'trip': 2, 'tripsDone': 1, 'maxTrips': 5, 'startedAt': '2026-12-01 03:00:00', 'endedAt': null},
       'holder': {'name': 'A'},
     });
     expect(r.ticketId, 't9');
     expect(r.journey!.next, 'end');
+    expect(r.journey!.trip, 2);
+    expect(r.journey!.tripsDone, 1);
     expect(ScanResult.fromJson({'result': 'expired'}).journey, isNull);
   });
 }
