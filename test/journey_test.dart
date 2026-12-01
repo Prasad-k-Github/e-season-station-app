@@ -29,7 +29,7 @@ Future<StationApi> _api(Future<http.Response> Function(http.Request) rest) async
   return api;
 }
 
-ScanResult _valid({String? next, bool offline = false, bool withJourney = true}) => ScanResult(
+ScanResult _valid({String? next, bool offline = false, bool withJourney = true, String? note}) => ScanResult(
       result: 'valid',
       message: 'Valid ticket',
       holderName: 'Kasun Perera',
@@ -40,7 +40,7 @@ ScanResult _valid({String? next, bool offline = false, bool withJourney = true})
       validTo: '2026-12-31',
       ticketId: 'ticket-1',
       offline: offline,
-      journey: withJourney ? JourneyState(next: next) : null,
+      journey: withJourney ? JourneyState(next: next, stationNote: note) : null,
     );
 
 Future<void> _pump(WidgetTester tester, StationApi api, ScanResult r) async {
@@ -119,6 +119,14 @@ void main() {
     expect(_enabled(tester, 'Start station'), isTrue);
   });
 
+  testWidgets('a station that does not fit the ticket route blocks both buttons and says why', (tester) async {
+    const note = 'This ticket is for Colombo Fort to Galle. A journey cannot start at Panadura';
+    await _pump(tester, await _api((r) async => _json(404, {})), _valid(next: 'start', note: note));
+    expect(find.text(note), findsOneWidget);
+    expect(_enabled(tester, 'Start station'), isFalse);
+    expect(_enabled(tester, 'End station'), isFalse);
+  });
+
   testWidgets('offline checks and invalid tickets offer no Start or End', (tester) async {
     final api = await _api((r) async => _json(404, {}));
     await _pump(tester, api, _valid(offline: true, withJourney: false));
@@ -140,5 +148,6 @@ void main() {
     expect(r.journey!.trip, 2);
     expect(r.journey!.tripsDone, 1);
     expect(ScanResult.fromJson({'result': 'expired'}).journey, isNull);
+    expect(JourneyState.fromJson({'next': 'start', 'stationNote': 'x'}).stationNote, 'x');
   });
 }

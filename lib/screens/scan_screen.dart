@@ -200,8 +200,10 @@ class _ResultScreenState extends State<ResultScreen> {
 
   Widget _journeyButtons(Color color) {
     final next = _journey!.next;
+    final note = _journey!.stationNote; // this station does not fit the ticket's route
+    final allowed = note == null;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(_hint(),
+      Text(note ?? _hint(),
           textAlign: TextAlign.center,
           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
       const SizedBox(height: 8),
@@ -213,7 +215,7 @@ class _ResultScreenState extends State<ResultScreen> {
                 foregroundColor: AppColors.deepViolet,
                 disabledBackgroundColor: Colors.white24,
                 disabledForegroundColor: Colors.white54),
-            onPressed: !_busy && next == 'start' ? () => _record('start') : null,
+            onPressed: allowed && !_busy && next == 'start' ? () => _record('start') : null,
             child: const Padding(
                 padding: EdgeInsets.symmetric(vertical: 12), child: Text('Start station')),
           ),
@@ -226,7 +228,7 @@ class _ResultScreenState extends State<ResultScreen> {
                 foregroundColor: AppColors.deepViolet,
                 disabledBackgroundColor: Colors.white24,
                 disabledForegroundColor: Colors.white54),
-            onPressed: !_busy && next == 'end' ? () => _record('end') : null,
+            onPressed: allowed && !_busy && next == 'end' ? () => _record('end') : null,
             child: const Padding(
                 padding: EdgeInsets.symmetric(vertical: 12), child: Text('End station')),
           ),

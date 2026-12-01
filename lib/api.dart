@@ -27,7 +27,8 @@ class JourneyState {
   final int trip; // the journey of today being recorded (1..maxTrips)
   final int maxTrips;
   final int tripsDone; // journeys completed today (start and end both recorded)
-  const JourneyState({this.next, this.startedAt, this.endedAt, this.trip = 0, this.maxTrips = 5, this.tripsDone = 0});
+  final String? stationNote; // why the next step cannot be recorded at this inspector's station
+  const JourneyState({this.next, this.startedAt, this.endedAt, this.trip = 0, this.maxTrips = 5, this.tripsDone = 0, this.stationNote});
 
   factory JourneyState.fromJson(Map<String, dynamic> j) => JourneyState(
         next: j['next'] as String?,
@@ -36,6 +37,7 @@ class JourneyState {
         trip: (j['trip'] as num?)?.toInt() ?? 0,
         maxTrips: (j['maxTrips'] as num?)?.toInt() ?? 5,
         tripsDone: (j['tripsDone'] as num?)?.toInt() ?? 0,
+        stationNote: j['stationNote'] as String?,
       );
 }
 
