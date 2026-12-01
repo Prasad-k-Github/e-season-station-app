@@ -146,15 +146,96 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 }
 
-class ResultScreen extends StatelessWidget {
+class ResultScreen extends StatefulWidget {
   final StationApi api;
   final ScanResult? result;
   final String? error;
   const ResultScreen({super.key, required this.api, this.result, this.error});
 
   @override
+  State<ResultScreen> createState() => _ResultScreenState();
+}
+
+class _ResultScreenState extends State<ResultScreen> {
+  JourneyState? _journey;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _journey = widget.result?.journey;
+  }
+
+  /// Start and End can only be recorded for a valid ticket checked online (the server keeps the order).
+  bool get _canRecord {
+    final r = widget.result;
+    return r != null && r.isValid && !r.offline && r.ticketId != null && _journey != null;
+  }
+
+  Future<void> _record(String kind) async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      final j = await widget.api.checkIn(widget.result!.ticketId!, kind);
+      if (!mounted) return;
+      setState(() => _journey = j);
+      messenger.showSnackBar(SnackBar(content: Text(kind == 'start' ? 'Start recorded.' : 'End recorded.')));
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String _hint() {
+    final j = _journey!;
+    if (j.next == 'start') return 'Is this the passenger’s start station?';
+    if (j.next == 'end') return 'Journey started today. Record the end at the last station.';
+    return 'Today’s journey is complete.';
+  }
+
+  Widget _journeyButtons(Color color) {
+    final next = _journey!.next;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(_hint(),
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 8),
+      Row(children: [
+        Expanded(
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+                backgroundColor: AppColors.gold,
+                foregroundColor: AppColors.deepViolet,
+                disabledBackgroundColor: Colors.white24,
+                disabledForegroundColor: Colors.white54),
+            onPressed: !_busy && next == 'start' ? () => _record('start') : null,
+            child: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12), child: Text('Start station')),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+                backgroundColor: AppColors.gold,
+                foregroundColor: AppColors.deepViolet,
+                disabledBackgroundColor: Colors.white24,
+                disabledForegroundColor: Colors.white54),
+            onPressed: !_busy && next == 'end' ? () => _record('end') : null,
+            child: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12), child: Text('End station')),
+          ),
+        ),
+      ]),
+    ]);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final r = result;
+    final api = widget.api;
+    final r = widget.result;
+    final error = widget.error;
     final Color color;
     final IconData icon;
     final String title;
@@ -217,6 +298,16 @@ class ResultScreen extends StatelessWidget {
             else
               const Spacer(),
             const SizedBox(height: 12),
+            if (_canRecord) ...[
+              _journeyButtons(color),
+              const SizedBox(height: 12),
+            ] else if (r != null && r.isValid && r.offline)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Text('Start and End need an internet connection.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+              ),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: color),
               onPressed: () => Navigator.pop(context),

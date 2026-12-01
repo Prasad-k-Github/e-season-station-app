@@ -18,6 +18,21 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+/// Today's journey for a ticket. [next] is the only step an inspector may record now:
+/// 'start' (nothing recorded yet), 'end' (start recorded), or null once the day is complete.
+class JourneyState {
+  final String? next;
+  final String? startedAt;
+  final String? endedAt;
+  const JourneyState({this.next, this.startedAt, this.endedAt});
+
+  factory JourneyState.fromJson(Map<String, dynamic> j) => JourneyState(
+        next: j['next'] as String?,
+        startedAt: j['startedAt'] as String?,
+        endedAt: j['endedAt'] as String?,
+      );
+}
+
 class ScanResult {
   final String result; // valid | expired | revoked | invalid
   final String message;
@@ -29,6 +44,8 @@ class ScanResult {
   final String? validTo;
   final String? photoPath; // e.g. /api/staff/users/<id>/docs/photo
   final bool offline;
+  final String? ticketId;
+  final JourneyState? journey; // only for a valid ticket checked online
 
   const ScanResult({
     required this.result,
@@ -41,6 +58,8 @@ class ScanResult {
     this.validTo,
     this.photoPath,
     this.offline = false,
+    this.ticketId,
+    this.journey,
   });
 
   bool get isValid => result == 'valid';
@@ -57,6 +76,8 @@ class ScanResult {
       ticketClass: j['ticketClass'] as String?,
       validFrom: j['validFrom'] as String?,
       validTo: j['validTo'] as String?,
+      ticketId: j['ticketId'] as String?,
+      journey: j['journey'] is Map<String, dynamic> ? JourneyState.fromJson(j['journey'] as Map<String, dynamic>) : null,
     );
   }
 }
@@ -162,6 +183,17 @@ class StationApi {
         body: jsonEncode({'token': token})));
     if (r.statusCode != 200) throw _error(r);
     return ScanResult.fromJson(jsonDecode(r.body) as Map<String, dynamic>);
+  }
+
+  /// Records that the passenger is starting ('start') or ending ('end') today's journey.
+  /// The server enforces the order, so a refused step comes back as an [ApiException].
+  Future<JourneyState> checkIn(String ticketId, String kind) async {
+    final r = await _send(() => _client.post(_uri('/staff/tickets/checkin'),
+        headers: {'Content-Type': 'application/json', ..._auth},
+        body: jsonEncode({'ticketId': ticketId, 'kind': kind})));
+    if (r.statusCode != 200) throw _error(r);
+    final j = jsonDecode(r.body) as Map<String, dynamic>;
+    return JourneyState.fromJson(j['journey'] as Map<String, dynamic>);
   }
 
   /// Passenger photo (needs the staff token, so it cannot be a plain URL).
